@@ -31,6 +31,12 @@ docker run --rm --user "$(id -u):$(id -g)" \
 docker run --rm --user "$(id -u):$(id -g)" \
   -v "$(pwd)/blastdb:/app/blastdb" \
   censuscope build-blast /app/blastdb/reference.fasta /app/blastdb/reference
+
+# Verify the setup (tools, databases, output permissions) without running anything
+docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$(pwd)/blastdb:/app/blastdb:ro" \
+  -v "$(pwd)/temp_dirs:/app/temp_dirs" \
+  censuscope check
 ```
 
 See [docs/taxonomydb.md](docs/taxonomydb.md) and [docs/blast_database.md](docs/blast_database.md) for details.

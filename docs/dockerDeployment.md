@@ -74,6 +74,27 @@ The second argument is the database **prefix**. `makeblastdb` writes `slimNT.nsq
 
 If you already have a BLAST database built elsewhere, copy its files into `blastdb/` instead.
 
+### Verify your setup
+
+Before the first run, use `check` with the same mounts you will run with. It only inspects the setup and does not sample or align anything:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$(pwd)/blastdb:/app/blastdb:ro" \
+  -v "$(pwd)/temp_dirs:/app/temp_dirs" \
+  censuscope check
+```
+
+It reports the UID the container runs as and checks four things:
+- the required tools are present;
+- `taxonomy.db` has the `accession_taxid`, `nodes` and `names` tables;
+- each BLAST database under `blastdb/` opens with `blastdbcmd`;
+- the output directory is writable.
+
+To check a single database, pass its prefix, e.g. `censuscope check /app/blastdb/slimNT`. It prints `All checks passed. Ready to run.` and exits 0, or it lists each `PROBLEM` and exits 1.
+
+A `PROBLEM` on the output directory usually means `temp_dirs/` did not exist before `docker run`, so Docker created it as root. Remove it, re-create it with `mkdir -p temp_dirs`, and check again.
+
 ---
 
 ## Run CensuScope
@@ -107,6 +128,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
 |---|---|
 | `build-taxonomy [--force]` | Download NCBI taxonomy data and build `taxonomy.db` in `/app/blastdb` |
 | `build-blast <fasta> <db-prefix>` | Run `makeblastdb -dbtype nucl -parse_seqids` |
+| `check [db-prefix]` | Verify tools, `taxonomy.db`, BLAST database(s), and output-directory permissions without running anything |
 | *(anything else)* | Passed straight to CensuScope |
 
 Running the image with no arguments prints this usage.
