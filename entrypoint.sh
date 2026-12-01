@@ -31,12 +31,21 @@ case "${1:-}" in
         exec makeblastdb -in "$FASTA" -dbtype nucl -parse_seqids -out "$DBOUT"
         ;;
 
+    check)
+        # Verify tools, taxonomy.db, BLAST database(s), and output-dir
+        # permissions without running anything.
+        # Usage: check [blast-db-prefix]
+        shift
+        exec "$SCRIPT_DIR/lib/check_setup.sh" "$@"
+        ;;
+
     "")
         echo "Usage: $(basename "$0") <command> [options]" >&2
         echo "" >&2
         echo "Commands:" >&2
         echo "  build-taxonomy [--force]               Download NCBI data and build taxonomy.db" >&2
         echo "  build-blast <fasta> <db-prefix>        Build a BLAST nucleotide database" >&2
+        echo "  check [blast-db-prefix]                Verify setup without running anything" >&2
         echo "  <censuscope args>                      Run CensuScope directly" >&2
         echo "" >&2
         echo "Environment:" >&2
