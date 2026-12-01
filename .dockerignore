@@ -1,34 +1,22 @@
-# Keep the build context small: only lib/ and entrypoint.sh are COPY'd. Reference data is mounted at runtime.
-.git
-.gitignore
-.vscode
-**/__pycache__
-**/*.py[cod]
+# Allow-list: exclude everything, then re-include only what the image uses.
+# Stray local files (logs, debug scripts, CSV snippets, reference data) in a
+# checkout are never sent to the build. If you add a runtime file under
+# lib/, list it here or the image won't have it.
+*
 
-# Reference data and run outputs
-taxonomy.db
-*.db
-CensuScopeDB/
+!entrypoint.sh
+
+# entrypoint.sh -> censuscope.py, download_data.sh, build_database.sh,
+#                  check_setup.sh
+# build_database.sh -> nucleotide-db.sh, add-*.sh
+!lib/censuscope.py
+!lib/check_setup.sh
+!lib/download_data.sh
+!lib/build_database.sh
+!lib/nucleotide-db.sh
+!lib/add-nodes.sh
+!lib/add-names.sh
+!lib/add-hosts.sh
+
 # Air-gapped builds that uncomment `COPY blastdb` in the Dockerfile must
-# also remove this line.
-blastdb/
-blast_db/
-temp_dirs/
-inputs/
-test_data/
-
-# Local/private files
-sessions/
-sync.cfg
-sync.sh
-sync.cfg.example
-.env
-
-# Not needed in the image
-docs/
-qc/
-grid_search.sh
-run_docker.sh
-Makefile
-*.md
-LICENSE
+# also add `!blastdb/` here.

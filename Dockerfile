@@ -41,7 +41,7 @@ WORKDIR /app
 # if a directory is left unmounted.
 #
 # Air-gapped builds: uncomment the COPY below to bake the reference data
-# into the image, and remove blastdb/ from .dockerignore.
+# into the image, and add `!blastdb/` to .dockerignore.
 RUN mkdir -p blastdb temp_dirs && chmod 1777 blastdb temp_dirs
 # COPY blastdb /app/blastdb
 
