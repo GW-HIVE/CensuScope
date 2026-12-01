@@ -47,6 +47,10 @@ RUN mkdir -p blastdb temp_dirs && chmod 1777 blastdb temp_dirs
 
 COPY lib ./lib
 COPY entrypoint.sh ./
-RUN chmod 755 entrypoint.sh
+
+# COPY keeps file modes from the build host's checkout. A restrictive umask
+# (e.g. 027 -> 640/750 files) would leave /app unreadable to a --user UID.
+# a+rX makes everything readable and keeps execute bits git already tracks.
+RUN chmod 755 entrypoint.sh && chmod -R a+rX /app
 
 ENTRYPOINT ["/app/entrypoint.sh"]
