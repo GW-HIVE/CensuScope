@@ -10,12 +10,22 @@ set -uo pipefail
 # Usage: check_setup.sh [blast-db-prefix]
 #   With no prefix, every BLAST database found under the data directory
 #   (CENSUSCOPE_DATADIR, default /app/blastdb) is checked.
+#
+# taxonomy.db is looked for at CENSUSCOPE_TAXONOMY_DB if set, else at
+# /app/taxonomy/taxonomy.db, else next to the BLAST databases (older
+# single-directory setups), matching censuscope.py's --taxonomy-db default.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 DATA_DIR="${CENSUSCOPE_DATADIR:-/app/blastdb}"
-TAXONOMY_DB="$DATA_DIR/taxonomy.db"
+if [[ -n "${CENSUSCOPE_TAXONOMY_DB:-}" ]]; then
+    TAXONOMY_DB="$CENSUSCOPE_TAXONOMY_DB"
+elif [[ -f /app/taxonomy/taxonomy.db || ! -f "$DATA_DIR/taxonomy.db" ]]; then
+    TAXONOMY_DB=/app/taxonomy/taxonomy.db
+else
+    TAXONOMY_DB="$DATA_DIR/taxonomy.db"
+fi
 OUTPUT_DIR="$REPO_DIR/temp_dirs"
 DB_PREFIX="${1:-}"
 
@@ -53,7 +63,7 @@ if [[ -r "$TAXONOMY_DB" ]]; then
         fi
     done
 else
-    fail "taxonomy.db not found or not readable"
+    fail "taxonomy.db not found or not readable; mount its directory with -v <dir>:/app/taxonomy:ro"
 fi
 
 echo ""

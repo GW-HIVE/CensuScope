@@ -38,27 +38,36 @@ Reference data is **not** copied into the image. It is mounted at runtime (see b
 
 > **Batch builds:** `build_reference_data.sh` in the repository root runs both steps below for every FASTA in `../databases/input/<BaseDB>/`. It writes to `../databases/output/<BaseDB>/`, skips databases that are already built, and logs each step. Run `./build_reference_data.sh --help` for details. To log CPU and RAM load during a build or grid search, wrap it in `./run_monitored.py build -- ...` or `./run_monitored.py grid -- ...`.
 
-All reference data lives in one host directory that is mounted at `/app/blastdb` in the container. These examples use `./blastdb`:
+The reference data lives in two host directories, mounted separately in the container:
+
+| Host directory (in these examples) | Container path | Contents |
+|---|---|---|
+| `./taxonomy` | `/app/taxonomy` | `taxonomy.db` |
+| `./blastdb` | `/app/blastdb` | BLAST database files |
 
 ```bash
-mkdir -p blastdb inputs temp_dirs
+mkdir -p taxonomy blastdb inputs temp_dirs
 ```
+
+Keeping them apart lets one `taxonomy.db` serve several BLAST databases, and lets each live on whatever disk suits it. If you prefer a single directory, put `taxonomy.db` next to the BLAST files and mount only `/app/blastdb`: when nothing is mounted at `/app/taxonomy`, CensuScope, `build-taxonomy` and `check` all fall back to `/app/blastdb`.
 
 Pass `--user "$(id -u):$(id -g)"` to every `docker run` so that the files the container creates are owned by you. Do not `chmod 777` the directories.
 
 ### taxonomy.db
 
-The `build-taxonomy` command downloads the NCBI taxonomy dumps into `blastdb/CensuScopeDB/` and builds `blastdb/taxonomy.db`:
+The `build-taxonomy` command downloads the NCBI taxonomy dumps into `taxonomy/CensuScopeDB/` and builds `taxonomy/taxonomy.db`:
 
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" \
-  -v "$(pwd)/blastdb:/app/blastdb" \
+  -v "$(pwd)/taxonomy:/app/taxonomy" \
   censuscope build-taxonomy
 ```
 
+It refuses to run if neither `/app/taxonomy` nor `/app/blastdb` is mounted, since the result would be lost when the container exits.
+
 Re-running it only re-downloads files that changed. Pass `--force` to re-download everything. See [taxonomydb.md](taxonomydb.md) for the schema and how often to refresh it.
 
-Once `taxonomy.db` is built, you can delete `blastdb/CensuScopeDB/` to reclaim space.
+Once `taxonomy.db` is built, you can delete `taxonomy/CensuScopeDB/` to reclaim space.
 
 ### BLAST database
 
@@ -80,6 +89,7 @@ Before the first run, use `check` with the same mounts you will run with. It onl
 
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$(pwd)/taxonomy:/app/taxonomy:ro" \
   -v "$(pwd)/blastdb:/app/blastdb:ro" \
   -v "$(pwd)/temp_dirs:/app/temp_dirs" \
   censuscope check
@@ -87,7 +97,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
 
 It reports the UID the container runs as and checks four things:
 - the required tools are present;
-- `taxonomy.db` has the `accession_taxid`, `nodes` and `names` tables;
+- `taxonomy.db` (in `/app/taxonomy`, else `/app/blastdb`) has the `accession_taxid`, `nodes` and `names` tables;
 - each BLAST database under `blastdb/` opens with `blastdbcmd`;
 - the output directory is writable.
 
@@ -103,6 +113,7 @@ The image's entrypoint runs CensuScope, so CensuScope options go directly after 
 
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$(pwd)/taxonomy:/app/taxonomy:ro" \
   -v "$(pwd)/blastdb:/app/blastdb:ro" \
   -v "$(pwd)/inputs:/app/inputs:ro" \
   -v "$(pwd)/temp_dirs:/app/temp_dirs" \
@@ -114,7 +125,8 @@ docker run --rm --user "$(id -u):$(id -g)" \
   --database /app/blastdb/slimNT
 ```
 
-- `blastdb/` must contain `taxonomy.db` and the BLAST database files.
+- `taxonomy/` holds `taxonomy.db`. CensuScope reads `/app/taxonomy/taxonomy.db` by default; pass `--taxonomy-db` to use another path.
+- `blastdb/` holds the BLAST database files.
 - `inputs/` holds your FASTQ/FASTA query. The repository ships `inputs/sample_input.fastq` for a test run.
 - `temp_dirs/` receives a timestamped folder per run.
 
@@ -126,7 +138,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
 
 | Command | Purpose |
 |---|---|
-| `build-taxonomy [--force]` | Download NCBI taxonomy data and build `taxonomy.db` in `/app/blastdb` |
+| `build-taxonomy [--force]` | Download NCBI taxonomy data and build `taxonomy.db` in `/app/taxonomy` (or `/app/blastdb` if only that is mounted) |
 | `build-blast <fasta> <db-prefix>` | Run `makeblastdb -dbtype nucl -parse_seqids` |
 | `check [db-prefix]` | Verify tools, `taxonomy.db`, BLAST database(s), and output-directory permissions without running anything |
 | *(anything else)* | Passed straight to CensuScope |
@@ -154,7 +166,8 @@ options:
   -d DATABASE, --database DATABASE
                         BLAST nucleotide database path (e.g. /path/to/nt or /path/to/slimNT)
   --taxonomy-db TAXONOMY_DB
-                        Path to taxonomy.db (default: /app/blastdb/taxonomy.db)
+                        Path to taxonomy.db (default: /app/taxonomy/taxonomy.db
+                        if it exists, else /app/blastdb/taxonomy.db)
 ```
 
 ---

@@ -162,8 +162,9 @@ def usr_args():
 
     parser.add_argument(
         '--taxonomy-db',
-        default='/app/blastdb/taxonomy.db',
-        help="Path to the taxonomy.db SQLite database (default: /app/blastdb/taxonomy.db)"
+        default=None,
+        help="Path to the taxonomy.db SQLite database (default: "
+             "/app/taxonomy/taxonomy.db if it exists, else /app/blastdb/taxonomy.db)"
     )
 
     if len(sys.argv) <= 1:
@@ -175,6 +176,13 @@ def usr_args():
     global_state.query_path = parser.parse_args().query_path
     global_state.database = parser.parse_args().database
     global_state.taxonomy_db = parser.parse_args().taxonomy_db
+    if global_state.taxonomy_db is None:
+        # taxonomy.db has its own mount (/app/taxonomy); older setups keep it
+        # next to the BLAST database in /app/blastdb.
+        global_state.taxonomy_db = next(
+            (p for p in ('/app/taxonomy/taxonomy.db', '/app/blastdb/taxonomy.db')
+             if os.path.isfile(p)),
+            '/app/taxonomy/taxonomy.db')
 
     options = parser.parse_args()
 

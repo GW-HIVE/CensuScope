@@ -12,6 +12,7 @@
 #   ./grid_search.sh \
 #     --query inputs/slimNT_reads_15000x150.fa \
 #     --database blastdb/slimNT \
+#     --taxonomy taxonomy/taxonomy.db \
 #     --sizes 100,500,1000,5000 \
 #     --iterations 5,10,20,50 \
 #     --replicates 3 \
@@ -40,12 +41,14 @@ Usage: grid_search.sh -q QUERY -d DB_PREFIX -s SIZES -i ITERATIONS [options]
 
 Required:
   -q, --query PATH        Input FASTA/FASTQ file (host path)
-  -d, --database PREFIX   BLAST DB prefix (host path, e.g. blastdb/slimNT).
-                          The DB's directory must also contain taxonomy.db.
+  -d, --database PREFIX   BLAST DB prefix (host path, e.g. blastdb/slimNT)
   -s, --sizes LIST        Comma-separated sample sizes (reads per iteration)
   -i, --iterations LIST   Comma-separated iteration counts
 
 Options:
+  -T, --taxonomy PATH     taxonomy.db (host path; its directory is mounted
+                          read-only at /app/taxonomy). Default: taxonomy.db
+                          in the BLAST DB's directory, if present.
   -r, --replicates N      Runs per grid point (default: 1). Runs are stochastic.
   -j, --jobs N            Grid points to run concurrently
                           (default: nproc/10, minimum 1; each blastn uses 10 threads)
@@ -67,6 +70,7 @@ need_arg() { [[ $# -ge 2 && -n "$2" ]] || die "option $1 requires a value"; }
 
 QUERY=""
 DB=""
+TAX_DB=""
 SIZES=""
 ITERS=""
 REPS=1
@@ -84,6 +88,7 @@ while (( $# )); do
     case "$1" in
         -q|--query)       need_arg "$@"; QUERY="$2"; shift 2 ;;
         -d|--database)    need_arg "$@"; DB="$2"; shift 2 ;;
+        -T|--taxonomy)    need_arg "$@"; TAX_DB="$2"; shift 2 ;;
         -s|--sizes)       need_arg "$@"; SIZES="$2"; shift 2 ;;
         -i|--iterations)  need_arg "$@"; ITERS="$2"; shift 2 ;;
         -r|--replicates)  need_arg "$@"; REPS="$2"; shift 2 ;;
@@ -127,7 +132,20 @@ DB_ABS="$(realpath -m "$DB")"
 DB_DIR="$(dirname "$DB_ABS")"
 DB_NAME="$(basename "$DB_ABS")"
 compgen -G "${DB_ABS}.n*" > /dev/null || die "no BLAST nucleotide DB files found at ${DB_ABS}.n*"
-[[ -f "$DB_DIR/taxonomy.db" ]] || echo "Warning: $DB_DIR/taxonomy.db not found; taxonomy will be skipped" >&2
+
+TAX_MOUNT=()   # docker run options
+TAX_OPT=()     # censuscope options
+if [[ -n "$TAX_DB" ]]; then
+    [[ -f "$TAX_DB" ]] || die "taxonomy.db not found: $TAX_DB"
+    TAX_ABS="$(realpath "$TAX_DB")"
+    TAX_MOUNT=(-v "$(dirname "$TAX_ABS"):/app/taxonomy:ro")
+    TAX_OPT=(--taxonomy-db "/app/taxonomy/$(basename "$TAX_ABS")")
+elif [[ -f "$DB_DIR/taxonomy.db" ]]; then
+    TAX_ABS="$DB_DIR/taxonomy.db"   # found by CensuScope's /app/blastdb fallback
+else
+    TAX_ABS=""
+    echo "Warning: no --taxonomy given and $DB_DIR/taxonomy.db not found; taxonomy will be skipped" >&2
+fi
 
 if (( ! DRY_RUN )); then
     command -v docker > /dev/null || die "docker not found"
@@ -183,12 +201,14 @@ run_point() {
         -v "$DB_DIR:/app/blastdb:ro"
         -v "$QUERY_DIR:/app/inputs:ro"
         -v "$dir:/app/temp_dirs"
+        ${TAX_MOUNT[@]+"${TAX_MOUNT[@]}"}
         "$IMAGE"
         --iterations "$iters"
         --sample-size "$size"
         --tax-depth "$TAX_DEPTH"
         --query_path "/app/inputs/$QUERY_NAME"
         --database "/app/blastdb/$DB_NAME"
+        ${TAX_OPT[@]+"${TAX_OPT[@]}"}
     )
 
     if (( DRY_RUN )); then
@@ -237,6 +257,7 @@ trap cleanup INT TERM
     echo "date:        $(date -Is)"
     echo "query:       $QUERY_ABS ($TOTAL_READS reads)"
     echo "database:    $DB_ABS"
+    echo "taxonomy:    ${TAX_ABS:-none}"
     echo "image:       $IMAGE"
     echo "tax_depth:   $TAX_DEPTH"
     echo "sizes:       $SIZES"

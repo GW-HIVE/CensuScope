@@ -12,11 +12,15 @@
 #     output/taxonomy/                  taxonomy.db + NCBI downloads (CensuScopeDB/)
 #     output/<BaseDB>/<name>.n*         BLAST DB files
 #     output/<BaseDB>/taxonomy.db       hard link to output/taxonomy/taxonomy.db
+#                                       (for single-directory setups)
 #     output/logs/build_<stamp>.log     run log (everything below is also echoed)
 #     output/logs/build_<stamp>/        one log per build step
 #
-# Each output/<BaseDB>/ directory is ready to mount as /app/blastdb, e.g.
-#   ./grid_search.sh --database ../databases/output/slimNT/slimNT ...
+# Mount output/<BaseDB>/ as /app/blastdb and output/taxonomy/ as
+# /app/taxonomy, e.g.
+#   ./grid_search.sh --database ../databases/output/slimNT/slimNT \
+#                    --taxonomy ../databases/output/taxonomy/taxonomy.db ...
+# Mounting output/<BaseDB>/ alone also works, through the linked taxonomy.db.
 #
 # Previously built databases are skipped. A build is "done" when its
 # completion marker (output/<BaseDB>/.<name>.complete, or
@@ -213,8 +217,8 @@ blast_state() {   # base name fasta
 }
 
 verify_taxonomy() {   # dir containing taxonomy.db
-    docker run --rm --entrypoint sh -v "$1:/app/blastdb:ro" "$IMAGE" -c '
-        db=/app/blastdb/taxonomy.db
+    docker run --rm --entrypoint sh -v "$1:/app/taxonomy:ro" "$IMAGE" -c '
+        db=/app/taxonomy/taxonomy.db
         for t in accession_taxid nodes names hosts; do
             n=$(sqlite3 -readonly "$db" "SELECT count(*) FROM (SELECT 1 FROM \"$t\" LIMIT 1);" 2>/dev/null) || n=0
             if [ "$n" = 1 ]; then echo "  table $t: ok"; else echo "  table $t: MISSING or empty"; exit 1; fi
@@ -362,7 +366,7 @@ build_taxonomy() {
     rm -f "$TAX_DIR/.taxonomy.complete" "$TAX_DIR/taxonomy.db" "$TAX_DIR/temp.db" || return
     local args=()
     (( FORCE_TAX )) && args=(--force)
-    "${DOCKER_RUN[@]}" -v "$TAX_DIR:/app/blastdb" "$IMAGE" \
+    "${DOCKER_RUN[@]}" -v "$TAX_DIR:/app/taxonomy" "$IMAGE" \
         build-taxonomy ${args[@]+"${args[@]}"} || return
     echo "Verifying taxonomy.db"
     verify_taxonomy "$TAX_DIR" || return

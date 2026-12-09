@@ -14,17 +14,17 @@ docker build -t censuscope .
 
 ### 2. Prepare reference data (one-time)
 
-CensuScope needs two reference databases in one host directory, which is mounted at `/app/blastdb`:
+CensuScope needs two reference databases, each in its own host directory:
 
-- `taxonomy.db`, built from NCBI taxonomy dumps. The download is large and the build takes a while.
-- A nucleotide BLAST database built from your reference FASTA.
+- `taxonomy.db`, built from NCBI taxonomy dumps and mounted at `/app/taxonomy`. The download is large and the build takes a while.
+- A nucleotide BLAST database built from your reference FASTA and mounted at `/app/blastdb`.
 
 ```bash
-mkdir -p blastdb inputs temp_dirs
+mkdir -p taxonomy blastdb inputs temp_dirs
 
-# Download NCBI taxonomy data and build blastdb/taxonomy.db
+# Download NCBI taxonomy data and build taxonomy/taxonomy.db
 docker run --rm --user "$(id -u):$(id -g)" \
-  -v "$(pwd)/blastdb:/app/blastdb" \
+  -v "$(pwd)/taxonomy:/app/taxonomy" \
   censuscope build-taxonomy
 
 # Build a BLAST database from a FASTA you have placed in blastdb/
@@ -34,10 +34,13 @@ docker run --rm --user "$(id -u):$(id -g)" \
 
 # Verify the setup (tools, databases, output permissions) without running anything
 docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$(pwd)/taxonomy:/app/taxonomy:ro" \
   -v "$(pwd)/blastdb:/app/blastdb:ro" \
   -v "$(pwd)/temp_dirs:/app/temp_dirs" \
   censuscope check
 ```
+
+The two directories can be the same: if nothing is mounted at `/app/taxonomy`, CensuScope looks for `taxonomy.db` in `/app/blastdb`.
 
 See [docs/taxonomydb.md](docs/taxonomydb.md) and [docs/blast_database.md](docs/blast_database.md) for details.
 
@@ -47,6 +50,7 @@ The container's entrypoint runs CensuScope directly, so pass CensuScope options 
 
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$(pwd)/taxonomy:/app/taxonomy:ro" \
   -v "$(pwd)/blastdb:/app/blastdb:ro" \
   -v "$(pwd)/inputs:/app/inputs:ro" \
   -v "$(pwd)/temp_dirs:/app/temp_dirs" \

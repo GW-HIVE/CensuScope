@@ -36,13 +36,15 @@ RUN apt-get update \
 # pass --user "$(id -u):$(id -g)" at runtime so output files are owned by you.
 WORKDIR /app
 
-# Mount points: reference data (taxonomy.db + BLAST DB) at /app/blastdb,
-# run output at /app/temp_dirs. Sticky world-writable so --user still works
-# if a directory is left unmounted.
+# Mount points: taxonomy.db at /app/taxonomy, BLAST DB at /app/blastdb, run
+# output at /app/temp_dirs. (taxonomy.db inside /app/blastdb is also found,
+# for older single-directory setups.) Sticky world-writable so --user still
+# works if a directory is left unmounted.
 #
 # Air-gapped builds: uncomment the COPY below to bake the reference data
-# into the image, and add `!blastdb/` to .dockerignore.
-RUN mkdir -p blastdb temp_dirs && chmod 1777 blastdb temp_dirs
+# (BLAST DB plus taxonomy.db) into the image, and add `!blastdb/` to
+# .dockerignore.
+RUN mkdir -p taxonomy blastdb temp_dirs && chmod 1777 taxonomy blastdb temp_dirs
 # COPY blastdb /app/blastdb
 
 COPY lib ./lib

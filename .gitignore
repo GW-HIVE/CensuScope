@@ -169,6 +169,7 @@ cython_debug/
 /test_data
 /blast_db
 /blastdb
+/taxonomy
 taxonomy.db
 /grid_runs
 /run_logs

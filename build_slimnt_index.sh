@@ -14,9 +14,10 @@
 #   <root>/logs/index_<stamp>/        one makeblastdb log per database
 #   <root>/logs/index_latest.log      symlink to the newest run log
 #
-# Each variant directory can then be mounted as /app/blastdb, e.g.
-#   ./grid_search.sh --database /data/slimNT/v3.1/base/<name> ...
-# (grid_search.sh also expects a taxonomy.db in that directory.)
+# Each variant directory can then be mounted as /app/blastdb, with
+# taxonomy.db mounted separately at /app/taxonomy, e.g.
+#   ./grid_search.sh --database /data/slimNT/v3.1/base/<name> \
+#                    --taxonomy /path/to/taxonomy.db ...
 #
 # A database is skipped when its .complete marker exists and the FASTA has
 # not changed since; use --force to rebuild anyway. An interrupted build
@@ -301,8 +302,6 @@ for t in "${TASKS[@]}"; do
     if [[ -f "$dir/.$name.complete" && ! -e "$dir/.$name.building" ]]; then
         size="$(du -ch $(db_files "$dir/$name") | tail -1 | cut -f1)"
         echo "  OK      $v/$name  ($size)  ->  --database $dir/$name"
-        [[ -f "$dir/taxonomy.db" ]] \
-            || echo "          note: no taxonomy.db in $dir (needed by CensuScope runs)"
     else
         echo "  FAILED  $v/$name  (see $STEP_LOG_DIR/${v}__${name}.log)"
         tail -n 5 "$STEP_LOG_DIR/${v}__${name}.log" 2>/dev/null | sed 's/^/          | /'

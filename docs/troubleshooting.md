@@ -30,8 +30,22 @@ See [docs/taxonomydb.md](taxonomydb.md) for the full expected schema.
    ```
 3. In Docker, ensure the database directory is mounted correctly:
    ```bash
-   -v /path/to/blast_db:/app/blastdb
+   -v /path/to/blast_db:/app/blastdb:ro
    ```
+
+---
+
+## No taxonomy in the results
+
+**Symptom:** The log says `No taxonomy DB found at ... Taxonomic rankings will be ignored.`
+
+**Cause:** `taxonomy.db` is not where CensuScope looks for it. By default that is `/app/taxonomy/taxonomy.db`, falling back to `/app/blastdb/taxonomy.db`.
+
+**Fix:** Mount the directory that holds `taxonomy.db` at `/app/taxonomy`:
+```bash
+-v /path/to/taxonomy_dir:/app/taxonomy:ro
+```
+or pass its path inside the container with `--taxonomy-db`.
 
 ---
 
